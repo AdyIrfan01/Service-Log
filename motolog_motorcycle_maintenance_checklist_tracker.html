@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MotoLog — Motorcycle Maintenance & Checklist Tracker</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            garage: {
+              950: '#090d16',
+              900: '#0f172a',
+              850: '#162033',
+              800: '#1e293b',
+              700: '#334155',
+            },
+            moto: {
+              amber: '#f59e0b',
+              orange: '#ea580c',
+            }
+          },
+          boxShadow: {
+            'card': '0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 1px 3px 0 rgba(15, 23, 42, 0.04)',
+            'modal': '0 25px 50px -12px rgba(9, 13, 22, 0.35)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Subtle custom scrollbars for smooth table and modal experience */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Smooth modal transition */
+    .modal-backdrop {
+      animation: fadeIn 0.16s ease-out forwards;
+    }
+    .modal-panel {
+      animation: slideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 font-sans antialiased min-h-screen flex flex-col selection:bg-amber-500/20 selection:text-amber-900">
+
+  <!-- Top Garage Header Bar -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <!-- Brand Identity -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-orange-600/25 shrink-0">
+              <!-- Inline SVG Moto Wrench / Gear Icon -->
+              <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">MotoLog</h1>
+                <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  Service Checklist
+                </span>
+              </div>
+              <p class="text-xs text-slate-400">Columnar maintenance ledger, odometer tracking &amp; interval reminders</p>
+            </div>
+          </div>
+
+          <!-- Mobile Quick Add Button -->
+          <button
+            type="button"
+            onclick="openEntryModal()"
+            class="lg:hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-semibold text-sm shadow-md shadow-orange-600/20 active:scale-[0.98] transition"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+            </svg>
+            <span>Log Service</span>
+          </button>
+        </div>
+
+        <!-- Global Configuration Controls: Unit, Currency, Oil Interval, Primary CTA -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <!-- Distance Unit Toggle (km / mi) -->
+          <div class="inline-flex items-center rounded-xl bg-slate-800/90 p-1 border border-slate-700/80" role="group" aria-label="Distance Unit">
+            <button
+              type="button"
+              id="unit-km-btn"
+              onclick="setUnit('km')"
+              class="px-2.5 py-1 rounded-lg text-xs font-semibold transition"
+            >
+              KM
+            </button>
+            <button
+              type="button"
+              id="unit-mi-btn"
+              onclick="setUnit('mi')"
+              class="px-2.5 py-1 rounded-lg text-xs font-semibold transition"
+            >
+              MI
+            </button>
+          </div>
+
+          <!-- Currency Selector -->
+          <label class="inline-flex items-center gap-1.5 bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs">
+            <span class="text-slate-400 font-medium">Currency</span>
+            <select
+              id="currency-select"
+              onchange="setCurrency(this.value)"
+              class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer pr-0.5"
+            >
+              <option value="RM" class="bg-slate-900 text-white">RM (MYR)</option>
+              <option value="$" class="bg-slate-900 text-white">$ (USD)</option>
+              <option value="€" class="bg-slate-900 text-white">€ (EUR)</option>
+              <option value="£" class="bg-slate-900 text-white">£ (GBP)</option>
+            </select>
+          </label>
+
+          <!-- Oil Change Interval Input -->
+          <label class="inline-flex items-center gap-1.5 bg-slate-800/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Oil Interval</span>
+            <input
+              type="number"
+              id="oil-interval-input"
+              min="500"
+              max="50000"
+              step="500"
+              onchange="setOilInterval(this.value)"
+              class="w-16 bg-slate-900/80 text-amber-300 font-semibold rounded-md px-1.5 py-0.5 border border-slate-700 focus:outline-none focus:border-amber-400 text-right"
+              title="Oil change interval in your selected distance unit"
+            />
+            <span id="interval-unit-label" class="text-slate-400 font-semibold">km</span>
+          </label>
+
+          <!-- Desktop Primary CTA -->
+          <button
+            type="button"
+            onclick="openEntryModal()"
+            class="hidden lg:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold text-sm shadow-lg shadow-orange-600/20 active:scale-[0.99] transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+              <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+            </svg>
+            <span>Add Service Log</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Status / Notification Toast Banner (No alert() used) -->
+  <div id="notification-banner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <div id="notification-inner" class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-sm font-medium shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <span id="notification-icon" class="shrink-0"></span>
+        <span id="notification-text"></span>
+      </div>
+      <button
+        type="button"
+        onclick="hideNotification()"
+        class="text-xs font-semibold opacity-75 hover:opacity-100 px-2 py-1 rounded-lg hover:bg-black/5 transition"
+        aria-label="Dismiss notification"
+      >
+        Dismiss
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Workspace Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. Top Summary Cards -->
+    <section aria-label="Maintenance Summary Metrics" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- Card 1: Current / Latest Odometer -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Latest Odometer</p>
+            <p id="stat-latest-odometer" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5 tracking-tight">0 km</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <!-- Gauge / Speedometer SVG -->
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m12 14 4-4"></path>
+              <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+            </svg>
+          </div>
+        </div>
+        <p id="stat-latest-date" class="text-xs text-slate-500 mt-3 pt-2.5 border-t border-slate-100">
+          No service logs recorded yet
+        </p>
+      </div>
+
+      <!-- Card 2: Total Spent on Maintenance -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Maintenance Spend</p>
+            <p id="stat-total-spent" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5 tracking-tight">RM 0.00</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <!-- Wallet / Receipt SVG -->
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path>
+              <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path>
+            </svg>
+          </div>
+        </div>
+        <p id="stat-avg-cost" class="text-xs text-slate-500 mt-3 pt-2.5 border-t border-slate-100">
+          Avg per visit: RM 0.00
+        </p>
+      </div>
+
+      <!-- Card 3: Number of Service Logs & Checklist Items -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Service Logs</p>
+            <p id="stat-log-count" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5 tracking-tight">0</p>
+          </div>
+          <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+            <!-- Clipboard Checklist SVG -->
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+              <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+              <path d="m9 14 2 2 4-4"></path>
+            </svg>
+          </div>
+        </div>
+        <p id="stat-checklist-summary" class="text-xs text-slate-500 mt-3 pt-2.5 border-t border-slate-100">
+          0 checklist items completed
+        </p>
+      </div>
+
+      <!-- Card 4: Next Oil / Service Reminder Status -->
+      <div id="oil-reminder-card" class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between transition">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Next Oil Service</p>
+            <p id="stat-next-oil-odometer" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5 tracking-tight">—</p>
+          </div>
+          <div id="oil-icon-badge" class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <!-- Oil Droplet SVG -->
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+            </svg>
+          </div>
+        </div>
+        <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+          <span id="stat-oil-status-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+            Awaiting log
+          </span>
+          <span id="stat-oil-remaining" class="text-xs text-slate-500 font-medium"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Search, Filter, Sort & Data Toolbar -->
+    <section aria-label="Search and Filter Controls" class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-card">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <!-- Search & Service Filter -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-3 flex-1">
+          <!-- Search Input -->
+          <div class="relative flex-1 min-w-[210px]">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3" stroke-linecap="round"></path>
+            </svg>
+            <input
+              type="text"
+              id="search-input"
+              oninput="renderTable()"
+              placeholder="Search notes, shop, date, or mileage..."
+              class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50/60 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition"
+            />
+          </div>
+
+          <!-- Filter by Service Item -->
+          <div class="min-w-[200px]">
+            <select
+              id="service-filter-select"
+              onchange="renderTable()"
+              aria-label="Filter by Service Item"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50/60 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition cursor-pointer"
+            >
+              <option value="ALL">All Service Types</option>
+            </select>
+          </div>
+
+          <!-- Sort Option -->
+          <div class="min-w-[185px]">
+            <select
+              id="sort-select"
+              onchange="renderTable()"
+              aria-label="Sort Maintenance Entries"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50/60 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition cursor-pointer"
+            >
+              <option value="date_desc">Date: Newest First</option>
+              <option value="date_asc">Date: Oldest First</option>
+              <option value="mileage_desc">Mileage: Highest First</option>
+              <option value="mileage_asc">Mileage: Lowest First</option>
+              <option value="price_desc">Price: Highest First</option>
+              <option value="price_asc">Price: Lowest First</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Action Buttons: Add, Export CSV, Load Sample / Reset -->
+        <div class="flex flex-wrap items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+          <button
+            type="button"
+            onclick="openEntryModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+            </svg>
+            <span>New Entry</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="exportToCSV()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            title="Download maintenance logs as CSV"
+          >
+            <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="openResetModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-900 text-xs sm:text-sm font-semibold transition cursor-pointer"
+            title="Restore sample motorcycle logs or clear all logs"
+          >
+            <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Sample / Reset</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Filter Summary Strip -->
+      <div id="filter-status-bar" class="hidden mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+        <span id="filter-count-label">Showing 0 entries</span>
+        <button
+          type="button"
+          onclick="clearFilters()"
+          class="font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2 cursor-pointer"
+        >
+          Reset filters
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. Columnar Maintenance Checklist Table -->
+    <section aria-label="Maintenance Checklist Table" class="bg-white rounded-2xl border border-slate-200/90 shadow-card overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Maintenance &amp; Service Checklist Log</h2>
+          <p class="text-xs text-slate-500">Click any service checkbox badge directly in the table to toggle completion status, or edit full details.</p>
+        </div>
+        <div class="text-xs font-medium text-slate-500">
+          Saved automatically in browser (<span class="font-semibold text-slate-700">localStorage</span>)
+        </div>
+      </div>
+
+      <!-- Responsive Horizontal Scroll Container -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[820px]">
+          <thead>
+            <tr class="bg-slate-900 text-slate-200 text-xs uppercase tracking-wider">
+              <th class="py-3.5 px-4 font-semibold w-[145px]">Date</th>
+              <th class="py-3.5 px-4 font-semibold w-[145px]">Mileage</th>
+              <th class="py-3.5 px-4 font-semibold">Services Done (Checklist)</th>
+              <th class="py-3.5 px-4 font-semibold w-[135px] text-right">Price</th>
+              <th class="py-3.5 px-4 font-semibold w-[125px] text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="maintenance-table-body" class="divide-y divide-slate-200/80 text-sm">
+            <!-- Populated dynamically via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State when no records match -->
+      <div id="empty-state" class="hidden py-14 px-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+        </div>
+        <h3 id="empty-state-title" class="text-base font-bold text-slate-900">No maintenance logs found</h3>
+        <p id="empty-state-desc" class="text-sm text-slate-500 max-w-md mx-auto mt-1">
+          Start by adding a service entry with your date, odometer reading, cost, and checklist items.
+        </p>
+        <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onclick="openEntryModal()"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-bold text-sm shadow-sm hover:from-amber-400 hover:to-orange-500 transition cursor-pointer"
+          >
+            + Add First Service Entry
+          </button>
+          <button
+            type="button"
+            onclick="loadSampleData(true)"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold text-sm hover:bg-slate-50 transition cursor-pointer"
+          >
+            Load Sample Moto Logs
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>MotoLog Maintenance Ledger — Built for quick garage &amp; road-trip tracking.</span>
+      <span>All data persists locally in your browser.</span>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       MODAL 1: ADD / EDIT MAINTENANCE ENTRY MODAL
+       ===================================================================== -->
+  <div
+    id="entry-modal"
+    class="hidden fixed inset-0 z-50 overflow-y-auto modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="entry-modal-title"
+  >
+    <div class="min-h-screen px-4 py-6 flex items-center justify-center">
+      <!-- Backdrop -->
+      <div class="fixed inset-0 bg-slate-950/65 backdrop-blur-[2px]" onclick="closeEntryModal()"></div>
+
+      <!-- Modal Box -->
+      <div class="relative bg-white w-full max-w-2xl rounded-2xl border border-slate-200 shadow-modal overflow-hidden modal-panel z-10">
+        <!-- Modal Header -->
+        <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between border-b border-slate-800">
+          <div>
+            <h2 id="entry-modal-title" class="text-lg font-bold">Add Maintenance Entry</h2>
+            <p class="text-xs text-slate-400">Record service date, odometer, cost, shop notes, and checklist items</p>
+          </div>
+          <button
+            type="button"
+            onclick="closeEntryModal()"
+            class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer"
+            aria-label="Close modal"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Modal Form -->
+        <form id="maintenance-form" onsubmit="handleFormSubmit(event)" class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+          <input type="hidden" id="entry-id" />
+
+          <!-- Form Error Box -->
+          <div id="form-error-box" class="hidden rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-700 font-medium"></div>
+
+          <!-- Row 1: Date, Mileage, Price -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <!-- Date -->
+            <div>
+              <label for="entry-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Date <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="date"
+                id="entry-date"
+                required
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              />
+            </div>
+
+            <!-- Mileage -->
+            <div>
+              <label for="entry-mileage" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Mileage (<span id="form-unit-label">km</span>) <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                id="entry-mileage"
+                min="0"
+                max="2000000"
+                step="1"
+                required
+                placeholder="e.g. 12500"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              />
+            </div>
+
+            <!-- Price -->
+            <div>
+              <label for="entry-price" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Price (<span id="form-currency-label">RM</span>) <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="number"
+                id="entry-price"
+                min="0"
+                max="500000"
+                step="0.01"
+                required
+                placeholder="e.g. 145.00"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <!-- Row 2: Shop Name & Notes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="entry-shop" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Workshop / Shop (Optional)
+              </label>
+              <input
+                type="text"
+                id="entry-shop"
+                placeholder="e.g. Apex Moto Garage"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label for="entry-notes" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                Notes (Optional)
+              </label>
+              <input
+                type="text"
+                id="entry-notes"
+                placeholder="e.g. 10W-40 full synthetic, torque checked"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <!-- Row 3: Service Checklist -->
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Service Checklist (Select Items Serviced)
+              </label>
+              <div class="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onclick="selectAllChecklist(true)"
+                  class="text-amber-700 hover:text-amber-800 font-semibold cursor-pointer"
+                >
+                  Select All
+                </button>
+                <span class="text-slate-300">|</span>
+                <button
+                  type="button"
+                  onclick="selectAllChecklist(false)"
+                  class="text-slate-500 hover:text-slate-700 font-semibold cursor-pointer"
+                >
+                  Clear All
+                </button>
+              </div>
+            </div>
+
+            <!-- Standard & Custom Checklist Grid -->
+            <div id="checklist-items-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 max-h-60 overflow-y-auto">
+              <!-- Rendered dynamically -->
+            </div>
+
+            <!-- Add Custom Service Item -->
+            <div class="mt-3 flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                id="custom-service-input"
+                placeholder="Add custom service item (e.g. Clutch Cable Adjust, ECU Scan)..."
+                onkeydown="if(event.key === 'Enter'){ event.preventDefault(); addCustomServiceItem(); }"
+                class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+              />
+              <button
+                type="button"
+                onclick="addCustomServiceItem()"
+                class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition cursor-pointer shrink-0"
+              >
+                <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+                </svg>
+                <span>Add Item</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Form Footer Actions -->
+          <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onclick="closeEntryModal()"
+              class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 text-sm font-bold shadow-md shadow-orange-600/20 transition cursor-pointer"
+            >
+              Save Maintenance Log
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: SAMPLE / RESET DATA MODAL
+       ===================================================================== -->
+  <div
+    id="reset-modal"
+    class="hidden fixed inset-0 z-50 overflow-y-auto modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="reset-modal-title"
+  >
+    <div class="min-h-screen px-4 py-6 flex items-center justify-center">
+      <div class="fixed inset-0 bg-slate-950/65 backdrop-blur-[2px]" onclick="closeResetModal()"></div>
+      <div class="relative bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-modal p-6 modal-panel z-10">
+        <h2 id="reset-modal-title" class="text-lg font-bold text-slate-900">Manage Maintenance Data</h2>
+        <p class="text-sm text-slate-600 mt-1.5">
+          Choose whether to load realistic sample motorcycle service entries or permanently clear all stored logs.
+        </p>
+
+        <div class="mt-5 space-y-2.5">
+          <button
+            type="button"
+            onclick="loadSampleData(true); closeResetModal();"
+            class="w-full text-left p-3.5 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-100/70 transition cursor-pointer"
+          >
+            <div class="font-bold text-sm text-amber-950">Restore Sample Motorcycle Logs</div>
+            <div class="text-xs text-amber-800 mt-0.5">Replaces current entries with 4 example service logs for testing.</div>
+          </button>
+
+          <button
+            type="button"
+            onclick="clearAllLogs(); closeResetModal();"
+            class="w-full text-left p-3.5 rounded-xl border border-red-200 bg-red-50/60 hover:bg-red-100/70 transition cursor-pointer"
+          >
+            <div class="font-bold text-sm text-red-900">Clear All Service Logs</div>
+            <div class="text-xs text-red-700 mt-0.5">Removes all entries from your browser storage so you can start fresh.</div>
+          </button>
+        </div>
+
+        <div class="mt-5 flex justify-end">
+          <button
+            type="button"
+            onclick="closeResetModal()"
+            class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       APPLICATION JAVASCRIPT LOGIC
+       ===================================================================== -->
+  <script>
+    /**
+     * Storage Keys & Default Checklist Items
+     */
+    const STORAGE_KEYS = {
+      LOGS: 'motolog_maintenance_logs_v1',
+      SETTINGS: 'motolog_settings_v1',
+      CUSTOM_ITEMS: 'motolog_custom_checklist_items_v1'
+    };
+
+    const DEFAULT_CHECKLIST_ITEMS = [
+      'Engine Oil Change',
+      'Oil Filter',
+      'Air Filter',
+      'Spark Plug(s)',
+      'Chain Clean & Lube',
+      'Chain Tension / Sprockets',
+      'Brake Pads Front/Rear',
+      'Brake Fluid',
+      'Coolant Flush',
+      'Tire Pressure / Tire Replacement',
+      'Valve Clearance Check',
+      'Suspension / Fork Service',
+      'Battery Check'
+    ];
+
+    /**
+     * Application State
+     */
+    let state = {
+      logs: [],
+      customItems: [],
+      settings: {
+        unit: 'km',          // 'km' | 'mi'
+        currency: 'RM',      // 'RM' | '$' | '€' | '£'
+        oilInterval: 3000    // distance interval between oil changes
+      },
+      editingId: null,
+      draftCheckedServices: new Set()
+    };
+
+    /**
+     * Sample Entries for Initial Experience & Testing
+     */
+    function getSampleLogs() {
+      return [
+        {
+          id: 'sample-1',
+          date: '2026-11-28',
+          mileage: 14850,
+          price: 168.00,
+          shop: 'Klang Valley Moto Works',
+          notes: '10W-40 ester synthetic oil, front pads at 40% left',
+          services: [
+            { name: 'Engine Oil Change', done: true },
+            { name: 'Oil Filter', done: true },
+            { name: 'Chain Clean & Lube', done: true },
+            { name: 'Tire Pressure / Tire Replacement', done: true }
+          ]
+        },
+        {
+          id: 'sample-2',
+          date: '2026-09-14',
+          mileage: 11900,
+          price: 245.50,
+          shop: 'Apex Twin Garage',
+          notes: 'Cleaned K&N air filter, adjusted chain slack to 25mm',
+          services: [
+            { name: 'Engine Oil Change', done: true },
+            { name: 'Air Filter', done: true },
+            { name: 'Chain Tension / Sprockets', done: true },
+            { name: 'Brake Pads Front/Rear', done: true }
+          ]
+        },
+        {
+          id: 'sample-3',
+          date: '2026-06-05',
+          mileage: 9050,
+          price: 310.00,
+          shop: 'Authorized Service Center',
+          notes: 'Replaced iridium plugs and flushed coolant',
+          services: [
+            { name: 'Engine Oil Change', done: true },
+            { name: 'Oil Filter', done: true },
+            { name: 'Spark Plug(s)', done: true },
+            { name: 'Coolant Flush', done: true },
+            { name: 'Battery Check', done: true }
+          ]
+        },
+        {
+          id: 'sample-4',
+          date: '2026-03-19',
+          mileage: 6100,
+          price: 135.00,
+          shop: 'Klang Valley Moto Works',
+          notes: 'Routine 6k checkup',
+          services: [
+            { name: 'Engine Oil Change', done: true },
+            { name: 'Chain Clean & Lube', done: true },
+            { name: 'Brake Fluid', done: false }
+          ]
+        }
+      ];
+    }
+
+    /**
+     * Initialize Application on Load
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadFromStorage();
+        syncSettingsUI();
+        populateServiceFilterDropdown();
+        renderAll();
+      } catch (err) {
+        console.error('Initialization error:', err);
+        showNotification('There was an issue loading saved data. Starting with defaults.', 'error');
+      }
+    });
+
+    /**
+     * Load State from localStorage
+     */
+    function loadFromStorage() {
+      const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      if (savedSettings) {
+        const parsed = JSON.parse(savedSettings);
+        state.settings = {
+          unit: parsed.unit === 'mi' ? 'mi' : 'km',
+          currency: ['RM', '$', '€', '£'].includes(parsed.currency) ? parsed.currency : 'RM',
+          oilInterval: Number(parsed.oilInterval) > 0 ? Number(parsed.oilInterval) : 3000
+        };
+      }
+
+      const savedCustom = localStorage.getItem(STORAGE_KEYS.CUSTOM_ITEMS);
+      if (savedCustom) {
+        const parsedCustom = JSON.parse(savedCustom);
+        if (Array.isArray(parsedCustom)) {
+          state.customItems = parsedCustom.filter(Boolean);
+        }
+      }
+
+      const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+      if (savedLogs !== null) {
+        const parsedLogs = JSON.parse(savedLogs);
+        state.logs = Array.isArray(parsedLogs) ? normalizeLogs(parsedLogs) : [];
+      } else {
+        // First-time visit: populate helpful sample motorcycle logs
+        state.logs = getSampleLogs();
+        saveLogsToStorage();
+      }
+    }
+
+    /**
+     * Normalize legacy or newly loaded log objects
+     */
+    function normalizeLogs(rawLogs) {
+      return rawLogs.map((log, idx) => ({
+        id: log.id || `log-${Date.now()}-${idx}`,
+        date: log.date || new Date().toISOString().split('T')[0],
+        mileage: Math.max(0, Number(log.mileage) || 0),
+        price: Math.max(0, Number(log.price) || 0),
+        shop: typeof log.shop === 'string' ? log.shop : '',
+        notes: typeof log.notes === 'string' ? log.notes : '',
+        services: Array.isArray(log.services)
+          ? log.services.map(item => {
+              if (typeof item === 'string') {
+                return { name: item, done: true };
+              }
+              return { name: String(item.name || ''), done: Boolean(item.done) };
+            }).filter(s => s.name.trim().length > 0)
+          : []
+      }));
+    }
+
+    /**
+     * Persist State Helpers
+     */
+    function saveLogsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
+    }
+
+    function saveSettingsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+    }
+
+    function saveCustomItemsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.CUSTOM_ITEMS, JSON.stringify(state.customItems));
+    }
+
+    /**
+     * Get Combined Checklist Catalog (Default + Custom)
+     */
+    function getAllChecklistItems() {
+      const merged = [...DEFAULT_CHECKLIST_ITEMS];
+      state.customItems.forEach(item => {
+        if (!merged.some(existing => existing.toLowerCase() === item.toLowerCase())) {
+          merged.push(item);
+        }
+      });
+      return merged;
+    }
+
+    /**
+     * Settings Handlers: Unit, Currency, Oil Interval
+     */
+    function setUnit(unit) {
+      if (unit !== 'km' && unit !== 'mi') return;
+      state.settings.unit = unit;
+      saveSettingsToStorage();
+      syncSettingsUI();
+      renderAll();
+    }
+
+    function setCurrency(currency) {
+      if (!['RM', '$', '€', '£'].includes(currency)) return;
+      state.settings.currency = currency;
+      saveSettingsToStorage();
+      syncSettingsUI();
+      renderAll();
+    }
+
+    function setOilInterval(val) {
+      const num = Number(val);
+      if (!Number.isFinite(num) || num < 100) {
+        showNotification('Please enter a valid oil change interval (at least 100).', 'error');
+        document.getElementById('oil-interval-input').value = state.settings.oilInterval;
+        return;
+      }
+      state.settings.oilInterval = Math.round(num);
+      saveSettingsToStorage();
+      syncSettingsUI();
+      renderSummaryCards();
+    }
+
+    function syncSettingsUI() {
+      const { unit, currency, oilInterval } = state.settings;
+
+      const kmBtn = document.getElementById('unit-km-btn');
+      const miBtn = document.getElementById('unit-mi-btn');
+      if (unit === 'km') {
+        kmBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow-sm transition cursor-pointer';
+        miBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer';
+      } else {
+        miBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow-sm transition cursor-pointer';
+        kmBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer';
+      }
+
+      document.getElementById('currency-select').value = currency;
+      document.getElementById('oil-interval-input').value = oilInterval;
+      document.getElementById('interval-unit-label').textContent = unit;
+      document.getElementById('form-unit-label').textContent = unit;
+      document.getElementById('form-currency-label').textContent = currency;
+    }
+
+    /**
+     * Formatting Helpers
+     */
+    function formatDistance(value) {
+      const formatted = Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+      return `${formatted} ${state.settings.unit}`;
+    }
+
+    function formatMoney(amount) {
+      const num = Number(amount || 0);
+      const formatted = num.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      return `${state.settings.currency} ${formatted}`;
+    }
+
+    function formatDisplayDate(isoDateStr) {
+      if (!isoDateStr) return '—';
+      const parts = isoDateStr.split('-');
+      if (parts.length !== 3) return isoDateStr;
+      const dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (isNaN(dateObj.getTime())) return isoDateStr;
+      return dateObj.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    }
+
+    function escapeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = String(str ?? '');
+      return div.innerHTML;
+    }
+
+    /**
+     * Render All Sections
+     */
+    function renderAll() {
+      populateServiceFilterDropdown();
+      renderSummaryCards();
+      renderTable();
+    }
+
+    /**
+     * 1. Render Top Summary Cards
+     */
+    function renderSummaryCards() {
+      const logs = state.logs;
+      const interval = state.settings.oilInterval;
+
+      // Latest odometer & date (by highest mileage, tie-broken by most recent date)
+      let latestLog = null;
+      if (logs.length > 0) {
+        latestLog = [...logs].sort((a, b) => {
+          if (b.mileage !== a.mileage) return b.mileage - a.mileage;
+          return b.date.localeCompare(a.date);
+        })[0];
+      }
+
+      const latestMileage = latestLog ? latestLog.mileage : 0;
+      document.getElementById('stat-latest-odometer').textContent = formatDistance(latestMileage);
+      document.getElementById('stat-latest-date').textContent = latestLog
+        ? `Last logged on ${formatDisplayDate(latestLog.date)}${latestLog.shop ? ' · ' + latestLog.shop : ''}`
+        : 'No service logs recorded yet';
+
+      // Total & Average Spent
+      const totalSpent = logs.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+      const avgCost = logs.length > 0 ? totalSpent / logs.length : 0;
+      document.getElementById('stat-total-spent').textContent = formatMoney(totalSpent);
+      document.getElementById('stat-avg-cost').textContent = logs.length > 0
+        ? `Avg per service visit: ${formatMoney(avgCost)}`
+        : 'Avg per service visit: ' + formatMoney(0);
+
+      // Log Count & Completed Checklist Items
+      const completedItemsCount = logs.reduce((acc, log) => {
+        return acc + log.services.filter(s => s.done).length;
+      }, 0);
+      const totalItemsCount = logs.reduce((acc, log) => acc + log.services.length, 0);
+
+      document.getElementById('stat-log-count').textContent = String(logs.length);
+      document.getElementById('stat-checklist-summary').textContent =
+        `${completedItemsCount} of ${totalItemsCount} checklist items completed`;
+
+      // Next Oil Service Reminder Calculation
+      const oilCard = document.getElementById('oil-reminder-card');
+      const nextOilEl = document.getElementById('stat-next-oil-odometer');
+      const badgeEl = document.getElementById('stat-oil-status-badge');
+      const remainingEl = document.getElementById('stat-oil-remaining');
+
+      // Find latest entry that includes Engine Oil Change
+      const oilLogs = logs
+        .filter(log => log.services.some(s => s.name.toLowerCase().includes('engine oil') && s.done))
+        .sort((a, b) => {
+          if (b.mileage !== a.mileage) return b.mileage - a.mileage;
+          return b.date.localeCompare(a.date);
+        });
+
+      if (logs.length === 0) {
+        nextOilEl.textContent = '—';
+        badgeEl.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700';
+        badgeEl.textContent = 'No data';
+        remainingEl.textContent = `Every ${formatDistance(interval)}`;
+        oilCard.className = 'bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between transition';
+        return;
+      }
+
+      const referenceMileage = oilLogs.length > 0 ? oilLogs[0].mileage : latestMileage;
+      const nextDueMileage = referenceMileage + interval;
+      const distanceRemaining = nextDueMileage - latestMileage;
+
+      nextOilEl.textContent = formatDistance(nextDueMileage);
+
+      if (distanceRemaining <= 0) {
+        badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200';
+        badgeEl.textContent = 'Oil Change Due!';
+        remainingEl.className = 'text-xs font-semibold text-red-700';
+        remainingEl.textContent = `${formatDistance(Math.abs(distanceRemaining))} overdue`;
+        oilCard.className = 'bg-white rounded-2xl p-5 border-2 border-red-300 shadow-card flex flex-col justify-between transition';
+      } else if (distanceRemaining <= interval * 0.15) {
+        badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300';
+        badgeEl.textContent = 'Upcoming Soon';
+        remainingEl.className = 'text-xs font-semibold text-amber-800';
+        remainingEl.textContent = `${formatDistance(distanceRemaining)} left`;
+        oilCard.className = 'bg-white rounded-2xl p-5 border-2 border-amber-300 shadow-card flex flex-col justify-between transition';
+      } else {
+        badgeEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        badgeEl.textContent = 'On Track';
+        remainingEl.className = 'text-xs font-medium text-slate-600';
+        remainingEl.textContent = `${formatDistance(distanceRemaining)} left`;
+        oilCard.className = 'bg-white rounded-2xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between transition';
+      }
+    }
+
+    /**
+     * Populate Service Filter Dropdown dynamically
+     */
+    function populateServiceFilterDropdown() {
+      const select = document.getElementById('service-filter-select');
+      const currentValue = select.value || 'ALL';
+
+      const allServiceNames = new Set(getAllChecklistItems());
+      state.logs.forEach(log => {
+        log.services.forEach(s => {
+          if (s.name) allServiceNames.add(s.name);
+        });
+      });
+
+      const sortedNames = Array.from(allServiceNames).sort((a, b) => a.localeCompare(b));
+      select.innerHTML = `<option value="ALL">All Service Types (${sortedNames.length})</option>`;
+
+      sortedNames.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        select.appendChild(opt);
+      });
+
+      if (Array.from(select.options).some(o => o.value === currentValue)) {
+        select.value = currentValue;
+      } else {
+        select.value = 'ALL';
+      }
+    }
+
+    /**
+     * Filter & Sort Logs based on Toolbar Controls
+     */
+    function getFilteredAndSortedLogs() {
+      const searchQuery = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const serviceFilter = document.getElementById('service-filter-select').value || 'ALL';
+      const sortBy = document.getElementById('sort-select').value || 'date_desc';
+
+      const filtered = state.logs.filter(log => {
+        // Filter by service item if selected
+        if (serviceFilter !== 'ALL') {
+          const hasService = log.services.some(s => s.name === serviceFilter);
+          if (!hasService) return false;
+        }
+
+        // Search across date, mileage, price, shop, notes, and service names
+        if (searchQuery) {
+          const haystack = [
+            log.date,
+            formatDisplayDate(log.date),
+            String(log.mileage),
+            String(log.price),
+            log.shop,
+            log.notes,
+            ...log.services.map(s => s.name)
+          ]
+            .join(' ')
+            .toLowerCase();
+
+          if (!haystack.includes(searchQuery)) return false;
+        }
+
+        return true;
+      });
+
+      // Sort results
+      filtered.sort((a, b) => {
+        switch (sortBy) {
+          case 'date_asc':
+            return a.date.localeCompare(b.date) || a.mileage - b.mileage;
+          case 'mileage_desc':
+            return b.mileage - a.mileage || b.date.localeCompare(a.date);
+          case 'mileage_asc':
+            return a.mileage - b.mileage || a.date.localeCompare(b.date);
+          case 'price_desc':
+            return b.price - a.price || b.date.localeCompare(a.date);
+          case 'price_asc':
+            return a.price - b.price || b.date.localeCompare(a.date);
+          case 'date_desc':
+          default:
+            return b.date.localeCompare(a.date) || b.mileage - a.mileage;
+        }
+      });
+
+      return filtered;
+    }
+
+    /**
+     * 3. Render Main Columnar Maintenance Checklist Table
+     */
+    function renderTable() {
+      const tbody = document.getElementById('maintenance-table-body');
+      const emptyState = document.getElementById('empty-state');
+      const filterBar = document.getElementById('filter-status-bar');
+      const filterLabel = document.getElementById('filter-count-label');
+
+      const searchQuery = (document.getElementById('search-input').value || '').trim();
+      const serviceFilter = document.getElementById('service-filter-select').value || 'ALL';
+      const isFiltered = Boolean(searchQuery) || serviceFilter !== 'ALL';
+
+      const rows = getFilteredAndSortedLogs();
+
+      if (isFiltered) {
+        filterBar.classList.remove('hidden');
+        filterLabel.textContent = `Showing ${rows.length} of ${state.logs.length} maintenance log(s)`;
+      } else {
+        filterBar.classList.add('hidden');
+      }
+
+      tbody.innerHTML = '';
+
+      if (rows.length === 0) {
+        emptyState.classList.remove('hidden');
+        if (state.logs.length === 0) {
+          document.getElementById('empty-state-title').textContent = 'No maintenance logs yet';
+          document.getElementById('empty-state-desc').textContent =
+            'Add your first motorcycle service entry with date, mileage, price, and a service checklist.';
+        } else {
+          document.getElementById('empty-state-title').textContent = 'No matching entries found';
+          document.getElementById('empty-state-desc').textContent =
+            'Try clearing your search text or selecting another service type filter.';
+        }
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      rows.forEach(log => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/90 transition align-top group';
+
+        const doneCount = log.services.filter(s => s.done).length;
+        const totalCount = log.services.length;
+
+        // Build interactive checklist chips for the Services Done column
+        const checklistHTML = log.services.length > 0
+          ? log.services.map((srv, srvIndex) => {
+              const checkedAttr = srv.done ? 'checked' : '';
+              const chipStyle = srv.done
+                ? 'bg-amber-50 text-slate-900 border-amber-300/90'
+                : 'bg-slate-100 text-slate-500 border-slate-200 line-through decoration-slate-400';
+
+              return `
+                <label
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium cursor-pointer select-none transition hover:border-amber-400 ${chipStyle}"
+                  title="Click to toggle completion for ${escapeHTML(srv.name)}"
+                >
+                  <input
+                    type="checkbox"
+                    ${checkedAttr}
+                    onchange="toggleRowServiceDone('${escapeHTML(log.id)}', ${srvIndex})"
+                    class="rounded border-slate-300 text-amber-600 focus:ring-amber-500/40 cursor-pointer w-3.5 h-3.5"
+                  />
+                  <span>${escapeHTML(srv.name)}</span>
+                </label>
+              `;
+            }).join('')
+          : `<span class="text-xs italic text-slate-400">No checklist items recorded</span>`;
+
+        const metaDetails = [
+          log.shop ? `<span class="font-semibold text-slate-700">${escapeHTML(log.shop)}</span>` : '',
+          log.notes ? `<span class="text-slate-500">${escapeHTML(log.notes)}</span>` : ''
+        ].filter(Boolean).join(' · ');
+
+        tr.innerHTML = `
+          <!-- Column 1: Date -->
+          <td class="py-4 px-4 whitespace-nowrap">
+            <div class="font-semibold text-slate-900">${escapeHTML(formatDisplayDate(log.date))}</div>
+            <div class="text-xs text-slate-400 font-mono mt-0.5">${escapeHTML(log.date)}</div>
+          </td>
+
+          <!-- Column 2: Mileage -->
+          <td class="py-4 px-4 whitespace-nowrap">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-900 text-amber-400 font-bold text-xs tracking-wide">
+              ${escapeHTML(formatDistance(log.mileage))}
+            </span>
+          </td>
+
+          <!-- Column 3: Services Done Checklist -->
+          <td class="py-4 px-4">
+            <div class="flex flex-wrap gap-1.5">
+              ${checklistHTML}
+            </div>
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="space-x-1">${metaDetails}</div>
+              ${totalCount > 0 ? `<span class="text-[11px] font-semibold text-slate-500 shrink-0">${doneCount}/${totalCount} checked</span>` : ''}
+            </div>
+          </td>
+
+          <!-- Column 4: Price -->
+          <td class="py-4 px-4 whitespace-nowrap text-right">
+            <span class="font-bold text-slate-900 text-sm">${escapeHTML(formatMoney(log.price))}</span>
+          </td>
+
+          <!-- Column 5: Actions -->
+          <td class="py-4 px-4 whitespace-nowrap text-center">
+            <div class="inline-flex items-center justify-center gap-1.5">
+              <button
+                type="button"
+                onclick="openEntryModal('${escapeHTML(log.id)}')"
+                class="p-2 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-slate-700 hover:text-amber-900 transition cursor-pointer"
+                title="Edit entry"
+                aria-label="Edit entry"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>
+                  <path d="m15 5 4 4"></path>
+                </svg>
+              </button>
+              <button
+                type="button"
+                onclick="deleteEntry('${escapeHTML(log.id)}')"
+                class="p-2 rounded-lg border border-slate-200 bg-white hover:bg-red-50 hover:border-red-300 text-slate-600 hover:text-red-700 transition cursor-pointer"
+                title="Delete entry"
+                aria-label="Delete entry"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 6h18"></path>
+                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+                </svg>
+              </button>
+            </div>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    /**
+     * Toggle a Checklist Item's "done" status directly from the table
+     */
+    function toggleRowServiceDone(logId, serviceIndex) {
+      const log = state.logs.find(item => item.id === logId);
+      if (!log || !log.services[serviceIndex]) return;
+
+      log.services[serviceIndex].done = !log.services[serviceIndex].done;
+      saveLogsToStorage();
+      renderSummaryCards();
+      renderTable();
+    }
+
+    /**
+     * Clear Search & Filter Controls
+     */
+    function clearFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('service-filter-select').value = 'ALL';
+      renderTable();
+    }
+
+    /**
+     * Open Add / Edit Entry Modal
+     */
+    function openEntryModal(entryId = null) {
+      const modal = document.getElementById('entry-modal');
+      const titleEl = document.getElementById('entry-modal-title');
+      const errorBox = document.getElementById('form-error-box');
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+
+      syncSettingsUI();
+      state.draftCheckedServices.clear();
+
+      if (entryId) {
+        const existing = state.logs.find(item => item.id === entryId);
+        if (!existing) return;
+
+        state.editingId = existing.id;
+        titleEl.textContent = 'Edit Maintenance Entry';
+        document.getElementById('entry-id').value = existing.id;
+        document.getElementById('entry-date').value = existing.date;
+        document.getElementById('entry-mileage').value = existing.mileage;
+        document.getElementById('entry-price').value = existing.price;
+        document.getElementById('entry-shop').value = existing.shop || '';
+        document.getElementById('entry-notes').value = existing.notes || '';
+
+        existing.services.forEach(s => {
+          if (s.done) state.draftCheckedServices.add(s.name);
+        });
+      } else {
+        state.editingId = null;
+        titleEl.textContent = 'Add Maintenance Entry';
+        document.getElementById('entry-id').value = '';
+        document.getElementById('entry-date').value = new Date().toISOString().split('T')[0];
+
+        // Suggest latest odometer as a helpful starting point
+        const latestMileage = state.logs.length > 0
+          ? Math.max(...state.logs.map(l => l.mileage))
+          : '';
+        document.getElementById('entry-mileage').value = latestMileage;
+        document.getElementById('entry-price').value = '';
+        document.getElementById('entry-shop').value = '';
+        document.getElementById('entry-notes').value = '';
+      }
+
+      document.getElementById('custom-service-input').value = '';
+      renderFormChecklist();
+
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      setTimeout(() => document.getElementById('entry-mileage').focus(), 50);
+    }
+
+    /**
+     * Close Add / Edit Entry Modal
+     */
+    function closeEntryModal() {
+      document.getElementById('entry-modal').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+      state.editingId = null;
+    }
+
+    /**
+     * Render Checklist Items Inside the Form Modal
+     */
+    function renderFormChecklist() {
+      const container = document.getElementById('checklist-items-container');
+      const items = getAllChecklistItems();
+      container.innerHTML = '';
+
+      items.forEach(itemName => {
+        const isChecked = state.draftCheckedServices.has(itemName);
+        const isCustom = state.customItems.some(c => c.toLowerCase() === itemName.toLowerCase());
+
+        const label = document.createElement('label');
+        label.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs sm:text-sm cursor-pointer transition ${
+          isChecked
+            ? 'bg-amber-50 border-amber-400 text-slate-950 font-semibold'
+            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+        }`;
+
+        const leftPart = document.createElement('div');
+        leftPart.className = 'flex items-center gap-2.5 min-w-0';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = isChecked;
+        checkbox.className = 'rounded border-slate-300 text-amber-600 focus:ring-amber-500/40 cursor-pointer w-4 h-4 shrink-0';
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) {
+            state.draftCheckedServices.add(itemName);
+          } else {
+            state.draftCheckedServices.delete(itemName);
+          }
+          renderFormChecklist();
+        });
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'truncate';
+        textSpan.textContent = itemName;
+
+        leftPart.appendChild(checkbox);
+        leftPart.appendChild(textSpan);
+        label.appendChild(leftPart);
+
+        if (isCustom) {
+          const customTag = document.createElement('span');
+          customTag.className = 'text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0';
+          customTag.textContent = 'Custom';
+          label.appendChild(customTag);
+        }
+
+        container.appendChild(label);
+      });
+    }
+
+    /**
+     * Add Custom Checklist Item from Modal
+     */
+    function addCustomServiceItem() {
+      const input = document.getElementById('custom-service-input');
+      const rawName = (input.value || '').trim();
+      if (!rawName) return;
+
+      const allItems = getAllChecklistItems();
+      const existingMatch = allItems.find(item => item.toLowerCase() === rawName.toLowerCase());
+      const finalName = existingMatch || rawName;
+
+      if (!existingMatch) {
+        state.customItems.push(finalName);
+        saveCustomItemsToStorage();
+      }
+
+      state.draftCheckedServices.add(finalName);
+      input.value = '';
+      renderFormChecklist();
+    }
+
+    /**
+     * Select or Clear All Checklist Items in Modal
+     */
+    function selectAllChecklist(selectAll) {
+      state.draftCheckedServices.clear();
+      if (selectAll) {
+        getAllChecklistItems().forEach(item => state.draftCheckedServices.add(item));
+      }
+      renderFormChecklist();
+    }
+
+    /**
+     * Handle Form Submit (Create or Update Maintenance Log)
+     */
+    function handleFormSubmit(event) {
+      event.preventDefault();
+
+      const errorBox = document.getElementById('form-error-box');
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+
+      const dateVal = document.getElementById('entry-date').value;
+      const mileageVal = Number(document.getElementById('entry-mileage').value);
+      const priceVal = Number(document.getElementById('entry-price').value);
+      const shopVal = document.getElementById('entry-shop').value.trim();
+      const notesVal = document.getElementById('entry-notes').value.trim();
+
+      if (!dateVal) {
+        showFormError('Please choose a valid maintenance date.');
+        return;
+      }
+      if (!Number.isFinite(mileageVal) || mileageVal < 0) {
+        showFormError('Please enter a valid odometer mileage (0 or greater).');
+        return;
+      }
+      if (!Number.isFinite(priceVal) || priceVal < 0) {
+        showFormError('Please enter a valid price / cost (0 or greater).');
+        return;
+      }
+
+      // Build services array preserving existing done flags if editing
+      let existingServicesMap = new Map();
+      if (state.editingId) {
+        const existingLog = state.logs.find(l => l.id === state.editingId);
+        if (existingLog) {
+          existingLog.services.forEach(s => existingServicesMap.set(s.name, s.done));
+        }
+      }
+
+      const selectedNames = Array.from(state.draftCheckedServices);
+      const servicesList = selectedNames.map(name => ({
+        name,
+        done: existingServicesMap.has(name) ? existingServicesMap.get(name) : true
+      }));
+
+      try {
+        if (state.editingId) {
+          const idx = state.logs.findIndex(l => l.id === state.editingId);
+          if (idx !== -1) {
+            state.logs[idx] = {
+              ...state.logs[idx],
+              date: dateVal,
+              mileage: Math.round(mileageVal),
+              price: Number(priceVal.toFixed(2)),
+              shop: shopVal,
+              notes: notesVal,
+              services: servicesList
+            };
+          }
+          showNotification('Maintenance entry updated.', 'success');
+        } else {
+          const newEntry = {
+            id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            date: dateVal,
+            mileage: Math.round(mileageVal),
+            price: Number(priceVal.toFixed(2)),
+            shop: shopVal,
+            notes: notesVal,
+            services: servicesList
+          };
+          state.logs.unshift(newEntry);
+          showNotification('New maintenance entry added to your checklist log.', 'success');
+        }
+
+        saveLogsToStorage();
+        closeEntryModal();
+        renderAll();
+      } catch (err) {
+        console.error('Save error:', err);
+        showFormError('Could not save entry. Please check your inputs and try again.');
+      }
+    }
+
+    function showFormError(message) {
+      const box = document.getElementById('form-error-box');
+      box.textContent = message;
+      box.classList.remove('hidden');
+    }
+
+    /**
+     * Delete a Maintenance Entry
+     */
+    function deleteEntry(entryId) {
+      const target = state.logs.find(l => l.id === entryId);
+      if (!target) return;
+
+      state.logs = state.logs.filter(l => l.id !== entryId);
+      saveLogsToStorage();
+      renderAll();
+      showNotification(`Removed service entry from ${formatDisplayDate(target.date)} (${formatDistance(target.mileage)}).`, 'info');
+    }
+
+    /**
+     * Sample / Reset Modal Controls
+     */
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function loadSampleData(showToast = false) {
+      state.logs = getSampleLogs();
+      saveLogsToStorage();
+      renderAll();
+      if (showToast) {
+        showNotification('Sample motorcycle maintenance logs restored.', 'success');
+      }
+    }
+
+    function clearAllLogs() {
+      state.logs = [];
+      saveLogsToStorage();
+      renderAll();
+      showNotification('All maintenance logs have been cleared.', 'info');
+    }
+
+    /**
+     * Export Maintenance Logs to CSV
+     */
+    function exportToCSV() {
+      if (state.logs.length === 0) {
+        showNotification('There are no maintenance logs to export.', 'error');
+        return;
+      }
+
+      const unit = state.settings.unit;
+      const currency = state.settings.currency;
+      const headers = [
+        'Date',
+        `Mileage (${unit})`,
+        `Price (${currency})`,
+        'Workshop / Shop',
+        'Services Checked',
+        'Pending Checklist Items',
+        'Notes'
+      ];
+
+      const escapeCSV = (val) => {
+        const str = String(val ?? '');
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      const rows = getFilteredAndSortedLogs().map(log => {
+        const checkedItems = log.services.filter(s => s.done).map(s => s.name).join('; ');
+        const pendingItems = log.services.filter(s => !s.done).map(s => s.name).join('; ');
+        return [
+          escapeCSV(log.date),
+          escapeCSV(log.mileage),
+          escapeCSV(Number(log.price).toFixed(2)),
+          escapeCSV(log.shop),
+          escapeCSV(checkedItems),
+          escapeCSV(pendingItems),
+          escapeCSV(log.notes)
+        ].join(',');
+      });
+
+      const csvContent = [headers.map(escapeCSV).join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      const todayStr = new Date().toISOString().split('T')[0];
+      link.setAttribute('href', url);
+      link.setAttribute('download', `motolog-maintenance-${todayStr}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showNotification(`Exported ${rows.length} maintenance log(s) to CSV.`, 'success');
+    }
+
+    /**
+     * Inline Notification Banner (No alert() calls)
+     */
+    let notificationTimer = null;
+
+    function showNotification(message, type = 'info') {
+      const banner = document.getElementById('notification-banner');
+      const inner = document.getElementById('notification-inner');
+      const icon = document.getElementById('notification-icon');
+      const text = document.getElementById('notification-text');
+
+      if (type === 'success') {
+        inner.className = 'flex items-center justify-between gap-3 px-4 py-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900 text-sm font-medium shadow-sm';
+        icon.innerHTML = '✓';
+      } else if (type === 'error') {
+        inner.className = 'flex items-center justify-between gap-3 px-4 py-3 rounded-xl border bg-red-50 border-red-200 text-red-900 text-sm font-medium shadow-sm';
+        icon.innerHTML = '!';
+      } else {
+        inner.className = 'flex items-center justify-between gap-3 px-4 py-3 rounded-xl border bg-slate-900 border-slate-700 text-slate-100 text-sm font-medium shadow-sm';
+        icon.innerHTML = '•';
+      }
+
+      text.textContent = message;
+      banner.classList.remove('hidden');
+
+      if (notificationTimer) clearTimeout(notificationTimer);
+      notificationTimer = setTimeout(() => {
+        hideNotification();
+      }, 4500);
+    }
+
+    function hideNotification() {
+      document.getElementById('notification-banner').classList.add('hidden');
+    }
+
+    /**
+     * Close Modals on Escape Key
+     */
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeEntryModal();
+        closeResetModal();
+      }
+    });
+  </script>
+</body>
+</html>
